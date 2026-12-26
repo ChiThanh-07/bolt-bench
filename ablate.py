@@ -1,27 +1,26 @@
-"""Paired comparison of search settings: ablate.py ARM CASE SEED SECONDS MODES THETA"""
-import json, os, sys, time
-if sys.argv[1] == "before":
-    import shutil; shutil.copy("finals_core/optimizer_before.py", "finals_core/optimizer.py")
-from finals_core import optimizer as o
+"""Ten orders under shop limits: ablate.py ARM CASE SEED SECONDS MODES THETA
+Every order on 1450 mm fabric, at most 80 plies, table 8 m."""
+import dataclasses, json, os, sys, time
 from finals_core.checker import check_solution
 from finals_core.pipeline import choose_theta, solve_order, THETA_SHARE
-from finals_core.schema import load_instance, rotate_instance
-LEAN = {"FIRST_SHARE": 0.12, "OPTIMISM": 0.3}; SHORT = {"SECONDS_PER_PIECE": 0.12, "NEST_S": (4.0, 15.0)}
-ARMS = {"before": {}, "after": {}}
+from finals_core.schema import Limits, load_instance, rotate_instance
 arm, case, seed, seconds, modes, theta_arg = sys.argv[1], sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), sys.argv[5].split(","), sys.argv[6]
-from finals_core.pipeline import _Run
-for k, v in ARMS[arm].items():
-    assert hasattr(o, k); setattr(o, k, v)
+LIM = Limits(80, None, 8000.0)
 for mode in modes:
-    t = time.perf_counter(); inst = load_instance(f"finals_data/{case}.json"); theta, start = 0.0, []
+    t = time.perf_counter(); d = json.load(open(f"finals_data/{case}.json", encoding="utf-8")); d["W"] = 1450
+    base = inst = load_instance(d, case); theta, start = 0.0, []
     if theta_arg == "auto":
-        theta, start = choose_theta(inst, mode, time_s=THETA_SHARE * seconds, seed=seed)
+        theta, start = choose_theta(inst, mode, LIM, time_s=THETA_SHARE * seconds, seed=seed)
         inst = rotate_instance(inst, theta)
-    done = {}
-    res = solve_order(inst, mode, profile="max", seed=seed, time_budget_s=seconds - (time.perf_counter() - t), start=start,
-                      progress=lambda e: e["event"] == "nest_done" and done.update({e["ratio"]: done.get(e["ratio"], 0) + 1}))
+    res = solve_order(inst, mode, LIM, profile="max", seed=seed, time_budget_s=seconds - (time.perf_counter() - t), start=start)
     doc = json.loads(json.dumps(res.best.solution.to_output_json()))
-    r = check_solution(inst, doc, mode, strict=True)
-    print("ROW " + json.dumps({"arm": arm, "case": case, "mode": mode, "seed": seed, "theta": theta, "valid": r.ok, "eta": r.metrics["order_efficiency_pct"],
-          "area": inst.order_area, "wall": round(time.perf_counter() - t, 1), "nests": res.engine["n_nests"], "engine": res.engine.get("native"), "errors": len(res.engine["errors"]), "cpus": os.cpu_count(), "ratios": len(done), "top": max(done.values()), "markers": res.best.metrics["n_markers"]}), flush=True)
+    wall = round(time.perf_counter() - t, 1)
+    r = check_solution(inst, doc, mode, LIM, strict=True)
+    ms = res.best.solution.markers
+    print("ROW " + json.dumps({"arm": arm, "case": case, "mode": mode, "seed": seed, "theta": theta, "W": base.W, "valid": r.ok,
+          "eta": r.metrics["order_efficiency_pct"], "area": inst.order_area, "wall": wall, "nests": res.engine["n_nests"],
+          "engine": res.engine.get("native"), "errors": len(res.engine["errors"]), "cpus": os.cpu_count(), "plans": len(res.plans),
+          "violations": [str(v)[:120] for v in r.violations][:3], "markers": r.metrics["n_markers"],
+          "spreads": sum(len(m.spreads) for m in ms), "max_plies": max(max(m.spreads) for m in ms),
+          "longest_mm": round(max(m.length for m in ms), 1)}), flush=True)
 os._exit(0)
