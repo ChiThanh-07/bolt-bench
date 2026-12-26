@@ -10,11 +10,11 @@ jobs:
       max-parallel: 20
       matrix:
         seed: [21, 22]
-        case: ["228 0", "V3207-BLUE 0", "9968 90", "232161 0", "282626 0", "44720 0", "54304 0", "IN51 0", "PPJ-QJM-002-100CT 0", "Z80252 0"]
+        case: ["228 0", "V3207-BLUE 0", "9968 0", "232161 0", "282626 0", "44720 0", "54304 0", "IN51 0", "PPJ-QJM-002-100CT 0", "Z80252 0"]
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -q -r requirements.lock.txt
-      - run: PYTHONPATH=. OPENBLAS_NUM_THREADS=1 python sets4.py ${{ matrix.case }} ${{ matrix.seed }}
+      - run: PYTHONPATH=. OPENBLAS_NUM_THREADS=1 python sets4.py ${{ matrix.case }} ${{ matrix.seed }} bundle_one_way
