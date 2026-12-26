@@ -56,6 +56,8 @@ def lane(j,t_sk,end,share,cut=.3,s=0):
 def one(arm,s,T):
     t0=now(); end=t0+T-1; info={}
     if arm=='plain': m=mk(nest_marker(inst,NestRequest(ratio,mode,T-2,seed=s)))
+    elif arm=='final':
+        r=lns.nest_big_first(inst,NestRequest(ratio,mode,T-2,seed=s)); m=mk(r); info=dict(r.meta['big_first'],cont=continuable(r))
     elif arm in('cont','fin','lns'):
         b=nest_marker(inst,NestRequest(ratio,mode,T/2-1,seed=s)); m=mk(b)
         if arm=='cont':
