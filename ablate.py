@@ -9,7 +9,7 @@ o.BIG_FIRST = {"plain": 0.0, "big1": 1.0, "big2": 2.0}[arm]
 scores = {}; init = o.Search.__init__
 def remember(self, *a, **k): init(self, *a, **k); scores["s"] = self.variant_scores
 o.Search.__init__ = remember
-for mode in ("one_way", "bundle_one_way"):
+for mode in ("one_way",):
     t = time.perf_counter(); inst = load_instance(f"finals_data/{case}.json")
     theta, start = choose_theta(inst, mode, time_s=THETA_SHARE * seconds, seed=seed); inst = rotate_instance(inst, theta)
     res = solve_order(inst, mode, profile="max", seed=seed, time_budget_s=seconds - (time.perf_counter() - t), start=start)
