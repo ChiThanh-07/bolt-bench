@@ -5,10 +5,9 @@ from finals_core.checker import check_solution
 from finals_core.pipeline import choose_theta, solve_order, THETA_SHARE
 from finals_core.schema import load_instance, rotate_instance
 LEAN = {"FIRST_SHARE": 0.12, "OPTIMISM": 0.3}; SHORT = {"SECONDS_PER_PIECE": 0.12, "NEST_S": (4.0, 15.0)}
-ARMS = {"theta0": {}, "theta_auto": {}}
+ARMS = {"base": {}, "exact": {"ENGINE": {"poly_simpl_tolerance": None}}, "exact3e5": {"ENGINE": {"poly_simpl_tolerance": 3e-5}}}
 arm, case, seed, seconds, modes, theta_arg = sys.argv[1], sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), sys.argv[5].split(","), sys.argv[6]
 from finals_core.pipeline import _Run
-if arm == "theta_auto": theta_arg = "auto"
 for k, v in ARMS[arm].items():
     assert hasattr(o, k); setattr(o, k, v)
 for mode in modes:
@@ -22,5 +21,5 @@ for mode in modes:
     doc = json.loads(json.dumps(res.best.solution.to_output_json()))
     r = check_solution(inst, doc, mode, strict=True)
     print("ROW " + json.dumps({"arm": arm, "case": case, "mode": mode, "seed": seed, "theta": theta, "valid": r.ok, "eta": r.metrics["order_efficiency_pct"],
-          "area": inst.order_area, "wall": round(time.perf_counter() - t, 1), "nests": res.engine["n_nests"], "engine": res.engine.get("native"), "cpus": os.cpu_count(), "ratios": len(done), "top": max(done.values()), "markers": res.best.metrics["n_markers"]}), flush=True)
+          "area": inst.order_area, "wall": round(time.perf_counter() - t, 1), "nests": res.engine["n_nests"], "engine": res.engine.get("native"), "errors": len(res.engine["errors"]), "cpus": os.cpu_count(), "ratios": len(done), "top": max(done.values()), "markers": res.best.metrics["n_markers"]}), flush=True)
 os._exit(0)
