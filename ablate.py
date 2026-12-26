@@ -5,11 +5,10 @@ from finals_core.checker import check_solution
 from finals_core.pipeline import choose_theta, solve_order, THETA_SHARE
 from finals_core.schema import load_instance, rotate_instance
 LEAN = {"FIRST_SHARE": 0.12, "OPTIMISM": 0.3}; SHORT = {"SECONDS_PER_PIECE": 0.12, "NEST_S": (4.0, 15.0)}
-LS = {"SECONDS_PER_PIECE": 0.12, "NEST_S": (4.0, 15.0), "FIRST_SHARE": 0.12, "OPTIMISM": 0.3}
-ARMS = {"base": {"FINISH_SHARE": 0.05}, "fin": {}, "ls_fin": LS, "ls_fin14": {**LS, "FINISH_SHARE": 0.14}}
+ARMS = {"theta0": {}, "theta_auto": {}}
 arm, case, seed, seconds, modes, theta_arg = sys.argv[1], sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), sys.argv[5].split(","), sys.argv[6]
 from finals_core.pipeline import _Run
-if arm == "base": _Run.finisher_pass = _Run.slp_pass
+if arm == "theta_auto": theta_arg = "auto"
 for k, v in ARMS[arm].items():
     assert hasattr(o, k); setattr(o, k, v)
 for mode in modes:
