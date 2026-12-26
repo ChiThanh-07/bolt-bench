@@ -3,6 +3,9 @@ An arm is NAME or attr=value+attr=value set on finals_core.optimizer ("plain" = 
 import json, os, subprocess, sys, time
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 def one(case, mode, seed, arm, sec):
+    name, v = arm, "tip"
+    if "@" in arm: arm, v = arm.split("@")
+    sys.path.insert(0, "v_" + v)
     from finals_core import optimizer
     from finals_core.checker import check_solution
     from finals_core.pipeline import solve_order
@@ -15,7 +18,7 @@ def one(case, mode, seed, arm, sec):
     res = solve_order(inst, mode, profile="max", time_budget_s=sec, seed=seed, options={"workers": 4})
     wall = time.perf_counter() - t; b = res.best; e = res.engine if isinstance(res.engine, dict) else {}
     out = b.solution.to_output_json()
-    row = dict(case=case, mode=mode, seed=seed, arm=arm, eta=round(b.efficiency_pct, 4), fabric_mm=round(b.fabric_mm, 2), area=inst.order_area, W=inst.W,
+    row = dict(case=case, mode=mode, seed=seed, arm=name, eta=round(b.efficiency_pct, 4), fabric_mm=round(b.fabric_mm, 2), area=inst.order_area, W=inst.W,
                ok=check_solution(inst, out, mode).ok, wall=round(wall, 1), nests=e.get("n_nests"), errors=e.get("errors", [])[:5], layouts=e.get("layouts"), trace=e.get("trace"),
                markers=[[m.ratio, round(m.length, 1), m.plies, round(100 * inst.ratio_area(m.ratio) / (m.length * inst.W), 3)] for m in b.solution.markers])
     os.makedirs("out", exist_ok=True)
