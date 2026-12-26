@@ -9,7 +9,7 @@ theta_arg = {"theta0": "0", "theta_auto": "auto"}[arm]
 env = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "PYTHONUTF8": "1"}
 rows, data, dest = [], ROOT / "finals_data" / f"{case}.json", ROOT / "out"
 dest.mkdir(exist_ok=True)
-for mode in ("one_way", "bundle_one_way", "free_180"):
+for mode in sys.argv[5].split(","):
     out, rep = (dest / f"{arm}__{case}__{mode}__s{seed}.{k}.json" for k in ("out", "report"))
     t = time.perf_counter()
     run = subprocess.run([sys.executable, "-m", "finals_core.pipeline", str(data), "--mode", mode, "--profile", "max", "--theta", theta_arg,
@@ -23,4 +23,4 @@ for mode in ("one_way", "bundle_one_way", "free_180"):
                 "fabric_m": r.metrics.get("total_fabric_m"), "order_area": inst.order_area, "W": inst.W, "violations": [v.message for v in r.violations[:3]]}
     rows.append(row)
     print(json.dumps(row), flush=True)
-    (dest / f"rows__{arm}__{case}__s{seed}.json").write_text(json.dumps(rows))
+    (dest / f"rows__{arm}__{case}__{sys.argv[5]}__s{seed}.json").write_text(json.dumps(rows))

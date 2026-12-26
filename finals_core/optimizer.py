@@ -32,8 +32,7 @@ from . import nesting
 from .cop.column_gen import Column, generate_columns
 from .cop.milp_planner import CutPlan, PlanMarker, plan_signature, solve_cop_milp, split_spreads
 from .cop.surrogate import MODE_BASE_EFF, Surrogate
-from .nesting import lns
-from .nesting.bundle_split import balanced_splits, mixed_splits, phase_variants
+from .nesting.bundle_split import mixed_splits, phase_variants
 from .nesting.spyrrow_engine import continuable
 from .schema import Instance, Limits, ratio_key, ratio_str
 
@@ -56,14 +55,7 @@ FIRST_SEP_MM = 0.04              # clearance of a nest from scratch; every conti
 SURVIVORS = 3                    # layouts kept per ratio for continuation
 FINISH_SHARE = 0.08              # part of the time kept for shortening the markers of the best plan
 FINISH_MIN_FABRIC = 0.15         # markers with at least this part of the fabric are finished with the engine
-BALANCED_SPLITS = False          # directions of the sets: only splits with about the same area each way (docs/lab/directions.md)
-LEGS_SEEDS = 0                   # > 0: orders of long pieces are nested big pieces first, the best of this many layouts of them
-LEGS_TIME = 2.0                  # ... with this many times the nest time ...
-LEGS_PART = 0.4                  # ... of which this part is for the big pieces alone
-LEGS_TALL = 9.0                  # ... pieces taller than this part of the fabric width go in with the big ones
-LEGS_RACE = False                # one marker is nested both ways first; big pieces first stays only if it is LEGS_GAIN shorter
-LEGS_GAIN = 0.006
-LEGS_SHARE = 0.5                 # "long pieces" when they hold at least this part of the area
+MIXED_SPLITS = frozenset({"bundle_one_way"})     # modes that take the directions of the sets from `mixed_splits` (docs/lab/mixed_directions.md)
 ENGINE = {"poly_simpl_tolerance": 1e-4}      # precise outlines: a layout can be loaded again at a slightly smaller clearance
 
 
@@ -144,7 +136,6 @@ class Task:
     time_s: float
     bundle_k: dict[str, int] | None = None
     parent: Layout | None = None
-    legs: bool = False           # big pieces first
 
 
 def least_fabric(instance: Instance, cols: list[Column], limits: Limits, *, seconds: float, gap: float,
@@ -207,8 +198,6 @@ class Search:
         self.scale = min(1.5, max(0.1, run.budget / REFERENCE_BUDGET_S))
         self.spread = SEED_SPREAD
         self.counter = 0
-        self.legs = bool(LEGS_SEEDS) and self.mode != "free_180" and lns.long_share(self.inst) >= LEGS_SHARE
-        lns.BIG_TALL = LEGS_TALL
         self.phase_next: dict[tuple, int] = {}
         self.variant_scores: dict[str, list[float]] = {v: [] for v in self.variants()}
         self.incumbent: CutPlan | None = None
@@ -286,32 +275,26 @@ class Search:
             task.bundle_k = task.parent.result.meta.get("bundle_k")
             task.variant = self.variants()[0]                # the loosest rule of the mode
         elif task.variant == "bundle" or self.variants() == ("free", "bundle"):
-            area = {s: self.inst.ratio_area({s: 1}) for s, _ in key}
-            options = (mixed_splits(dict(key), area) if BALANCED_SPLITS == "mixed" else
-                       balanced_splits(dict(key), area, 4) if BALANCED_SPLITS else phase_variants(dict(key), 4))
+            if self.mode in MIXED_SPLITS and self.max_sets <= SETS_RANGE[1]:       # tiny kits (example 2) do worse with it
+                options = mixed_splits(dict(key), {s: self.inst.kit_area(s) for s, _ in key})
+            else:
+                options = phase_variants(dict(key), 4)
             i = self.phase_next.get(key, 0)
             self.phase_next[key] = i + 1
             task.bundle_k = options[i % len(options)]
-        if task.parent is None and self.legs:
-            task.legs = True
-            task.time_s = math.floor(min(LEGS_TIME * t, left))
         return task
 
     def nest(self, instance: Instance, key: tuple, time_s: float, seed: int, variant: str | None = None,
-             bundle_k: dict[str, int] | None = None, parent: Layout | None = None,
-             legs: bool = False) -> Any:
+             bundle_k: dict[str, int] | None = None, parent: Layout | None = None) -> Any:
         mode = {"free": "free_180", "bundle": "bundle_one_way", "one": "one_way"}[variant or self.variants()[0]]
-        req = nesting.NestRequest(
+        return nesting.nest_marker(instance, nesting.NestRequest(
             ratio=dict(key), mode=mode, time_s=max(1.0, time_s), seed=seed,
             sep_mm=max(FIRST_SEP_MM, self.run.opts.sep_mm), workers=self.threads, max_len=self.table,
             custom_piece_angles=self.run.custom_check if mode == "free_180" else None, bundle_k=bundle_k,
-            continue_from=parent.result if parent else None, spyrrow_kwargs=ENGINE)
-        if legs:
-            return lns.nest_big_first(instance, req, seeds=LEGS_SEEDS, part=LEGS_PART)
-        return nesting.nest_marker(instance, req)
+            continue_from=parent.result if parent else None, spyrrow_kwargs=ENGINE))
 
     def execute(self, task: Task) -> Any:
-        return self.nest(self.inst, task.key, task.time_s, task.seed, task.variant, task.bundle_k, task.parent, task.legs)
+        return self.nest(self.inst, task.key, task.time_s, task.seed, task.variant, task.bundle_k, task.parent)
 
     # ----- pool -----
     def entry(self, key: tuple) -> Entry:
@@ -444,37 +427,10 @@ class Search:
                 self.offer(key, self.run._shelf({s: 1}, "first plan"))
         self.update_incumbent()
 
-    def race(self) -> None:
-        """Which orders gain from big pieces first cannot be told from their shapes (+2 points on one, -1 on another), so
-        one marker is nested both ways: same ratio, directions, time and seed, at the same moment."""
-        key = self.proportional(min(4, self.max_sets))
-        t = math.floor(min(LEGS_TIME * self.nest_seconds(key), 0.2 * (self.deadline - self.run.elapsed())))
-        variant, k = self.variants()[0], None
-        if variant == "bundle":
-            k = balanced_splits(dict(key), {s: self.inst.ratio_area({s: 1}) for s, _ in key}, 1)[0]
-
-        def one(legs: bool) -> Any:
-            try:
-                return self.nest(self.inst, key, t, self.run.seed * 1000 + 990, variant, k, None, legs)
-            except Exception as exc:  # noqa: BLE001 - a way that fails cannot win
-                self.run.err(f"race, big pieces first: {legs}", exc)
-                return None
-
-        with ThreadPoolExecutor(max_workers=self.slots) as pool:
-            plain, big = pool.map(one, (False, True))
-        for result in (plain, big):
-            if result is not None:
-                self.run.n_nests += 1
-                self.learn(key, result, fresh=True)
-        self.legs = big is not None and (plain is None or big.length < plain.length * (1.0 - LEGS_GAIN))
-        self.run.emit("race", legs=self.legs, plain_mm=plain and round(plain.length, 1), legs_mm=big and round(big.length, 1))
-
     def optimise(self) -> None:
         self.seed_pool()
         for result in self.run.start:                        # layouts made while choosing the base angle
             self.learn(ratio_key(result.ratio), result, fresh=True)
-        if self.legs and LEGS_RACE:
-            self.race()
         queue = [k for k in self.first_ratios() if not self.entry(k).runs]
         self.update_incumbent()
         self.loop(lambda: queue.pop(0) if queue else self.next_key(), self.update_incumbent)
