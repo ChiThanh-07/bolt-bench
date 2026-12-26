@@ -4,18 +4,11 @@ permissions: { contents: read }
 jobs:
   run:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      max-parallel: 5
-      matrix:
-        seed: [0, 1]
-        mode: [one_way]
-        case: ["9968", "228", "V3207-BLUE", "PPJ-QJM-002-100CT"]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -q -r requirements.lock.txt
-      - run: PYTHONPATH=. OPENBLAS_NUM_THREADS=1 python arms.py ${{ matrix.case }} ${{ matrix.mode }} ${{ matrix.seed }} 40 60 cont,skel,lane2,fin,lns
+      - run: PYTHONPATH=. SLOTS=2 OPENBLAS_NUM_THREADS=1 python ab_inherit.py 9968 90 1 1 64 out.jsonl
