@@ -5,10 +5,23 @@ jobs:
   run:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        seed: [1, 2]
+        case: ["228 0", "V3207-BLUE 0", "9968 90", "232161 0", "282626 0", "44720 0", "54304 0", "IN51 0", "PPJ-QJM-002-100CT 0", "Z80252 0"]
+        include:
+          - { seed: 3, case: "228 0" }
+          - { seed: 4, case: "228 0" }
+          - { seed: 3, case: "V3207-BLUE 0" }
+          - { seed: 4, case: "V3207-BLUE 0" }
+          - { seed: 3, case: "9968 90" }
+          - { seed: 4, case: "9968 90" }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -q -r requirements.lock.txt
-      - run: PYTHONPATH=. SLOTS=2 OPENBLAS_NUM_THREADS=1 python ab_inherit.py 9968 90 1 1 64 out.jsonl
+      - run: PYTHONPATH=. SLOTS=2 OPENBLAS_NUM_THREADS=1 python ab_inherit.py ${{ matrix.case }} ${{ matrix.seed }} 4 320 out.jsonl
