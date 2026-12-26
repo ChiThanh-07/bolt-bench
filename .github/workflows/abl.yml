@@ -4,16 +4,19 @@ permissions: { contents: read }
 jobs:
   run:
     runs-on: ubuntu-24.04
-    timeout-minutes: 14
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 20
       matrix:
-        case: ["228", "232161", "282626", "44720", "54304", "9968", "IN51", "PPJ-QJM-002-100CT", "V3207-BLUE", "Z80252"]
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -q -r requirements.lock.txt
-      - run: bash run3.sh ${{ matrix.case }}
+      - run: PYTHONPATH=. python oneway.py ${{ matrix.shard }} 40 1 100
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "rows-${{ matrix.shard }}", path: out, retention-days: 14 }
