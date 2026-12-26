@@ -19,7 +19,7 @@ def one(case, mode, seed, arm, sec):
                ok=check_solution(inst, out, mode).ok, wall=round(wall, 1), nests=e.get("n_nests"), errors=e.get("errors", [])[:5], layouts=e.get("layouts"), trace=e.get("trace"),
                markers=[[m.ratio, round(m.length, 1), m.plies, round(100 * inst.ratio_area(m.ratio) / (m.length * inst.W), 3)] for m in b.solution.markers])
     os.makedirs("out", exist_ok=True)
-    json.dump(out, open(f"out/{case}__{mode}__{seed}__{arm.replace('=', '_')}.sol.json", "w"))
+    json.dump(out, open(f"out/{case}__{mode}__{seed}__{arm.replace('=', '_').replace(chr(34), '')}.sol.json", "w"))
     open(f"out/{case}__{mode}__{seed}.jsonl", "a").write(json.dumps(row) + "\n")
     print({k: v for k, v in row.items() if k not in ("layouts", "trace")}, flush=True)
 if __name__ == "__main__":
