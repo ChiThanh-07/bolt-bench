@@ -9,8 +9,8 @@ jobs:
       fail-fast: false
       matrix:
         case: ["228", "232161", "282626", "44720", "54304", "9968", "IN51", "PPJ-QJM-002-100CT", "V3207-BLUE", "Z80252"]
-        arm: [base, exact, exact3e5]
-        seed: [2]
+        arm: [base, fewmarkers, shorter, fresh10, elite]
+        seed: [3]
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }

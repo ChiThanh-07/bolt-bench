@@ -5,7 +5,8 @@ from finals_core.checker import check_solution
 from finals_core.pipeline import choose_theta, solve_order, THETA_SHARE
 from finals_core.schema import load_instance, rotate_instance
 LEAN = {"FIRST_SHARE": 0.12, "OPTIMISM": 0.3}; SHORT = {"SECONDS_PER_PIECE": 0.12, "NEST_S": (4.0, 15.0)}
-ARMS = {"base": {}, "exact": {"ENGINE": {"poly_simpl_tolerance": None}}, "exact3e5": {"ENGINE": {"poly_simpl_tolerance": 3e-5}}}
+ARMS = {"base": {}, "fewmarkers": {"MARKER_COST": 3e-3}, "shorter": {"SECONDS_PER_PIECE": 0.07, "NEST_S": (3.0, 9.0)},
+        "fresh10": {"FRESH_NESTS": 10}, "elite": {"SURVIVORS": 1, "FRESH_EVERY": 10}}
 arm, case, seed, seconds, modes, theta_arg = sys.argv[1], sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), sys.argv[5].split(","), sys.argv[6]
 from finals_core.pipeline import _Run
 for k, v in ARMS[arm].items():
