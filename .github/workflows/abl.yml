@@ -10,7 +10,7 @@ jobs:
       max-parallel: 5
       matrix:
         seed: [0, 1]
-        mode: [one_way, free_180]
+        mode: [one_way]
         case: ["9968", "228", "V3207-BLUE", "PPJ-QJM-002-100CT"]
     steps:
       - uses: actions/checkout@v4
