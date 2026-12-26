@@ -4,10 +4,9 @@ from finals_core import optimizer as o
 from finals_core.checker import check_solution
 from finals_core.pipeline import choose_theta, solve_order, THETA_SHARE
 from finals_core.schema import load_instance, rotate_instance
-ARMS = {"base": {}, "native": {}, "native_auto": {}}
+LEAN = {"FIRST_SHARE": 0.12, "OPTIMISM": 0.3}; SHORT = {"SECONDS_PER_PIECE": 0.12, "NEST_S": (4.0, 15.0)}
+ARMS = {"base": {}, "short": SHORT, "lean": LEAN, "lean_short": {**LEAN, **SHORT}, "lean_focus": {**LEAN, "EXPLORE_UNTIL": 0.35}}
 arm, case, seed, seconds, modes, theta_arg = sys.argv[1], sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), sys.argv[5].split(","), sys.argv[6]
-if arm == "base": os.environ["FINALS_SPYRROW_DIR"] = "pypi"
-if arm == "native_auto": theta_arg = "auto"
 for k, v in ARMS[arm].items():
     assert hasattr(o, k); setattr(o, k, v)
 for mode in modes:
@@ -15,9 +14,11 @@ for mode in modes:
     if theta_arg == "auto":
         theta, start = choose_theta(inst, mode, time_s=THETA_SHARE * seconds, seed=seed)
         inst = rotate_instance(inst, theta)
-    res = solve_order(inst, mode, profile="max", seed=seed, time_budget_s=seconds - (time.perf_counter() - t), start=start)
+    done = {}
+    res = solve_order(inst, mode, profile="max", seed=seed, time_budget_s=seconds - (time.perf_counter() - t), start=start,
+                      progress=lambda e: e["event"] == "nest_done" and done.update({e["ratio"]: done.get(e["ratio"], 0) + 1}))
     doc = json.loads(json.dumps(res.best.solution.to_output_json()))
     r = check_solution(inst, doc, mode, strict=True)
     print("ROW " + json.dumps({"arm": arm, "case": case, "mode": mode, "seed": seed, "theta": theta, "valid": r.ok, "eta": r.metrics["order_efficiency_pct"],
-          "area": inst.order_area, "wall": round(time.perf_counter() - t, 1), "nests": res.engine["n_nests"], "engine": res.engine.get("native"), "cpus": os.cpu_count()}), flush=True)
+          "area": inst.order_area, "wall": round(time.perf_counter() - t, 1), "nests": res.engine["n_nests"], "engine": res.engine.get("native"), "cpus": os.cpu_count(), "ratios": len(done), "top": max(done.values()), "markers": res.best.metrics["n_markers"]}), flush=True)
 os._exit(0)
